@@ -1,0 +1,34 @@
+
+#define F_CPU 16000000UL // Defining the CPU Frequency for Delay Calculation in delay.h 
+
+#define PIN_HIGH(port,pin)		port |= (1<<pin)
+#define PIN_LOW(port,pin)		port &= ~(1<<pin)
+#define PIN_TOGGLE(port,pin)	port ^= (1<<pin)
+
+#define LED_RED_PORT  PORTB
+#define LED_RED_PIN	  5
+
+#define LED_1A_PORT   PORTC
+#define LED_1A_PIN	  0
+
+#define LED_1B_PORT   PORTC
+#define LED_1B_PIN	  1
+
+#define LED_2A_PORT   PORTC
+#define LED_2A_PIN	  2
+
+#define LED_2B_PORT   PORTC
+#define LED_2B_PIN	  3
+
+#define LED_3A_PORT   PORTC
+#define LED_3A_PIN	  4
+
+#define LED_3B_PORT   PORTC
+#define LED_3B_PIN	  5
+
+#define LED_4A_PORT   PORTD
+#define LED_4A_PIN	  0
+
+#define LED_4B_PORT   PORTD
+#define LED_4B_PIN	  1
+

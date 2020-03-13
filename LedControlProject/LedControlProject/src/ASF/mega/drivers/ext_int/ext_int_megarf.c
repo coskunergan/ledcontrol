@@ -57,13 +57,13 @@ static ext_int_callback_t ext_int_int1_callback;
  *
  * This function will handle interrupt on External Interrupt INT0 and
  * call the callback function.
- */
+ *//*
 ISR(INT0_vect)
 {
 	if (ext_int_int0_callback) {
 		ext_int_int0_callback();
 	}
-}
+}*/
 
 /**
  * \internal

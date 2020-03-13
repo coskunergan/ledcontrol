@@ -1,121 +1,116 @@
-/**
- * \file
- *
- * \brief MEGA LED Example
- *
- * Copyright (C) 2015-2016 Atmel Corporation. All rights reserved.
- *
- * \asf_license_start
- *
- * \page License
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions are met:
- *
- * 1. Redistributions of source code must retain the above copyright notice,
- *    this list of conditions and the following disclaimer.
- *
- * 2. Redistributions in binary form must reproduce the above copyright notice,
- *    this list of conditions and the following disclaimer in the documentation
- *    and/or other materials provided with the distribution.
- *
- * 3. The name of Atmel may not be used to endorse or promote products derived
- *    from this software without specific prior written permission.
- *
- * 4. This software may only be redistributed and used in connection with an
- *    Atmel microcontroller product.
- *
- * THIS SOFTWARE IS PROVIDED BY ATMEL "AS IS" AND ANY EXPRESS OR IMPLIED
- * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
- * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT ARE
- * EXPRESSLY AND SPECIFICALLY DISCLAIMED. IN NO EVENT SHALL ATMEL BE LIABLE FOR
- * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
- * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
- * STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
- * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- *
- * \asf_license_stop
- *
- */
-
-/**
- * \mainpage MEGA LED Example
- * See \ref appdoc_main "here" for project documentation.
- * \copydetails appdoc_preface
- *
- *
- * \page appdoc_preface Overview
- * This application demonstrates a simple example to turn on and off the board LED.
- */
-
-/**
- * \page appdoc_main MEGA LED Example
- *
- * Overview:
- * - \ref appdoc_mega_led_app_intro
- * - \ref appdoc_mega_led_app_usage
- * - \ref appdoc_mega_led_app_compinfo
- * - \ref appdoc_mega_led_app_contactinfo
- *
- * \section appdoc_mega_led_app_intro Introduction
- * This application demonstrates a simple example turn on and off the board LED.
- *
- * This application has been tested on following boards:
- * - ATmega328p Xplained Mini
- * - ATmega328pb Xplained Mini
- * - ATmega168pb Xplained Mini
- * - ATmega324pb Xplained PRO
- *
- * \section appdoc_mega_led_app_usage Usage
- * The application uses button to control the LED, 
- * once the button is pressed, LED0 will turn on
- * once the button is released, LED0 will turn off
- *
- * \section appdoc_mega_led_app_compinfo Compilation Info
- * This software was written for the GNU GCC and IAR for MEGA.
- * Other compilers may or may not work.
- *
- * \section appdoc_mega_led_app_contactinfo Contact Information
- * For further information, visit
- * <a href="http://www.atmel.com">http://www.atmel.com</a>.
- */
 /*
- * Support and FAQ: visit <a href="http://www.atmel.com/design-support/">Atmel Support</a>
+ * Atmega Led Control Software
+ *
+ *  Created on: March 13, 2020
+ *      Author: COSKUN ERGAN
  */
 
-#include <asf.h>
+#include "define.h"
+#include <util/delay.h>
+#include <avr/io.h>
+#include <interrupt.h>
+#include <avr/wdt.h>
 
-static void ext_int_clock_callback(void)
-{
-	/* ! Switch ON LED1 */
-	LED_Toggle(LED4_A);
-	LED_Toggle(LED4_B);
+unsigned char Led1_Duty=10;
+unsigned char Led2_Duty=100;
+unsigned char Led3_Duty=200;
+unsigned char Led4_Duty=0;
+
+volatile unsigned char Phease=0;
+
+/***********************************/
+ISR(INT0_vect)
+{	
+	cli();
+	PIN_TOGGLE(LED_RED_PORT,LED_RED_PIN);
+	sei();
 }
-
+/***********************************/
+ISR(TIMER0_COMPA_vect)
+{
+	Phease++;	
+}
+/***********************************/
+void init_INT0()
+{
+	EICRA |= ((1 << ISC01) | (1 << ISC00));    // set INT0 to rising edge
+	EIMSK |= (1 << INT0);     // Turns on INT0
+}
+/***********************************/
+void init_timer()
+{
+	TCCR0A |= (1 << WGM01);	
+//	OCR0A = 0xFF; //Period 16.4mSn
+//	OCR0A = 0x9C; //Period 10mSn	
+//	OCR0A = 0x0E; //Period 960uSn
+	OCR0A = 0x00; //Period 64uSn
+	TIMSK0 |= (1 << OCIE0A);
+	TCCR0B |= (1 << CS02)|(1 << CS00);
+}
+/***********************************/
+void init_gpio()
+{
+	DDRB = 0b00100000;  // PB5 as Output
+	DDRD = 0b00000011;  // PD0-PD1 as Output
+	DDRC = 0b00111111;  // PC0-PC1-PC2-PC3-PC4-PC5 as Output    
+    PORTD = 0b00000100; // Enabling Internal Pull-Up at PD2
+	
+	PIN_HIGH(LED_1A_PORT,LED_1A_PIN);
+	PIN_HIGH(LED_2A_PORT,LED_2A_PIN);
+	PIN_HIGH(LED_3A_PORT,LED_3A_PIN);
+	PIN_HIGH(LED_4A_PORT,LED_4A_PIN);
+}
+/***********************************/
 int main (void)
 {
-	sysclk_init();
-	board_init();
-	
-	cpu_irq_disable();
-	ext_int_set_interrupt_callback(CLK_PIN,ext_int_clock_callback);
-	ext_int_init(CLK_PIN, IOPORT_SENSE_RISING);
-	cpu_irq_enable();	
-
-	LED_On(LED1_A);
-	LED_Off(LED1_B);
-	LED_On(LED2_A);
-	LED_Off(LED2_B);	
-	LED_On(LED3_A);
-	LED_Off(LED3_B);		
-	LED_On(LED4_A);
-	LED_Off(LED4_B);
+	wdt_enable(WDTO_15MS);
+	init_gpio();
+	init_timer();
+	init_INT0();	
+	sei();	
 	
 	while(1){
-		delay_ms(500);
-		LED_Toggle(LED_RED);
+		wdt_reset();
+		if(Led1_Duty>0 && Phease>Led1_Duty)
+		{
+			PIN_LOW(LED_1A_PORT,LED_1A_PIN);
+			PIN_HIGH(LED_1B_PORT,LED_1B_PIN);
+		}
+		else
+		{
+			PIN_HIGH(LED_1A_PORT,LED_1A_PIN);
+			PIN_LOW(LED_1B_PORT,LED_1B_PIN);
+		}
+		if(Led2_Duty>0 && Phease>Led2_Duty)
+		{
+			PIN_LOW(LED_2A_PORT,LED_2A_PIN);
+			PIN_HIGH(LED_2B_PORT,LED_2B_PIN);
+		}
+		else
+		{
+			PIN_HIGH(LED_2A_PORT,LED_2A_PIN);
+			PIN_LOW(LED_2B_PORT,LED_2B_PIN);
+		}
+		if(Led3_Duty>0 && Phease>Led3_Duty)
+		{
+			PIN_LOW(LED_3A_PORT,LED_3A_PIN);
+			PIN_HIGH(LED_3B_PORT,LED_3B_PIN);
+		}
+		else
+		{
+			PIN_HIGH(LED_3A_PORT,LED_3A_PIN);
+			PIN_LOW(LED_3B_PORT,LED_3B_PIN);
+		}
+		if(Led4_Duty>0 && Phease>Led4_Duty)
+		{
+			PIN_LOW(LED_4A_PORT,LED_4A_PIN);
+			PIN_HIGH(LED_4B_PORT,LED_4B_PIN);
+		}
+		else
+		{
+			PIN_HIGH(LED_4A_PORT,LED_4A_PIN);
+			PIN_LOW(LED_4B_PORT,LED_4B_PIN);
+		}
 	}	
 }
+/***********************************/

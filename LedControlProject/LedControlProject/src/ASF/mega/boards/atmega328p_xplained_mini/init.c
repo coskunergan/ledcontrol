@@ -67,4 +67,7 @@ void board_init(void)
 	/* On board Switch initialization */
 	ioport_configure_pin(GPIO_PUSH_BUTTON_0,
 	IOPORT_DIR_INPUT | IOPORT_PULL_UP);
+	
+	ioport_configure_pin(CLK_PIN,
+		IOPORT_DIR_INPUT | IOPORT_PULL_UP);
 }

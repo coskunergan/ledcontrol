@@ -69,6 +69,8 @@
 
 #define LED_RED                      IOPORT_CREATE_PIN(PORTB, 5)
 
+#define CLK_PIN                      IOPORT_CREATE_PIN(PORTD, 2)
+
 //! Number of LEDs.
 #define LED_COUNT                       1
 

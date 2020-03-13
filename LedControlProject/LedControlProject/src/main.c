@@ -87,11 +87,23 @@
  */
 
 #include <asf.h>
+
+static void ext_int_clock_callback(void)
+{
+	/* ! Switch ON LED1 */
+	LED_Toggle(LED4_A);
+	LED_Toggle(LED4_B);
+}
+
 int main (void)
 {
 	sysclk_init();
-	/* set board io port */
 	board_init();
+	
+	cpu_irq_disable();
+	ext_int_set_interrupt_callback(CLK_PIN,ext_int_clock_callback);
+	ext_int_init(CLK_PIN, IOPORT_SENSE_RISING);
+	cpu_irq_enable();	
 
 	LED_On(LED1_A);
 	LED_Off(LED1_B);
@@ -101,25 +113,9 @@ int main (void)
 	LED_Off(LED3_B);		
 	LED_On(LED4_A);
 	LED_Off(LED4_B);
-
-
-	LED_Off(LED1_A);
-	LED_On(LED1_B);
-	LED_Off(LED2_A);
-	LED_On(LED2_B);
-	LED_Off(LED3_A);
-	LED_On(LED3_B);
-	LED_Off(LED4_A);
-	LED_On(LED4_B);
-	
-	bool button_state;
 	
 	while(1){
-		button_state = ioport_get_pin_level(GPIO_PUSH_BUTTON_0);
-		if(button_state){
-			LED_Off(LED_RED);
-		}else{
-			LED_On(LED_RED);
-		}
+		delay_ms(500);
+		LED_Toggle(LED_RED);
 	}	
 }

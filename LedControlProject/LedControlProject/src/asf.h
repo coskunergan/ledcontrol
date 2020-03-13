@@ -55,6 +55,9 @@
 // From module: CPU specific features
 #include <mega_reset_cause.h>
 
+// From module: External Interrupt for megaRF
+#include <ext_int_megarf.h>
+
 // From module: Delay routines
 #include <delay.h>
 
@@ -63,6 +66,9 @@
 
 // From module: Generic board support
 #include <board.h>
+
+// From module: Generic components of unit test framework
+#include <unit_test/suite.h>
 
 // From module: IOPORT - General purpose I/O service
 #include <ioport.h>

@@ -1,5 +1,6 @@
 
 #define F_CPU 16000000UL // Defining the CPU Frequency for Delay Calculation in delay.h 
+#define BIT_TIMER_TICK 10
 
 #define PIN_HIGH(port,pin)		port |= (1<<pin)
 #define PIN_LOW(port,pin)		port &= ~(1<<pin)
@@ -31,4 +32,8 @@
 
 #define LED_4B_PORT   PORTD
 #define LED_4B_PIN	  1
+
+#define SDA_PORT   PORTD
+#define SDA_PIN	   2
+#define SDA_READ   (PIND &  (1 << SDA_PIN))
 

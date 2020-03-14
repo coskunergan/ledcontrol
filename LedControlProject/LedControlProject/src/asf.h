@@ -55,9 +55,6 @@
 // From module: CPU specific features
 #include <mega_reset_cause.h>
 
-// From module: External Interrupt for megaRF
-#include <ext_int_megarf.h>
-
 // From module: Delay routines
 #include <delay.h>
 

@@ -71,13 +71,13 @@ ISR(INT0_vect)
  *
  * This function will handle interrupt on External Interrupt INT1 and
  * call the callback function.
- */
+ *//*
 ISR(INT1_vect)
 {
 	if (ext_int_int1_callback) {
 		ext_int_int1_callback();
 	}
-}
+}*/
 
 void ext_int_clear_flag(ioport_pin_t pin)
 {

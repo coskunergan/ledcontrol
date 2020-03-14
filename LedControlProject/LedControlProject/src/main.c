@@ -11,33 +11,97 @@
 #include <interrupt.h>
 #include <avr/wdt.h>
 
-unsigned char Led1_Duty=10;
-unsigned char Led2_Duty=100;
-unsigned char Led3_Duty=200;
-unsigned char Led4_Duty=0;
+uint8_t Led1_Duty=0;
+uint8_t Led2_Duty=0;
+uint8_t Led3_Duty=0;
+uint8_t Led4_Duty=0;
 
-volatile unsigned char Phease=0;
+volatile uint8_t Phease=0;
 
+bool Power_On=false;
+
+volatile uint8_t bit_timer=0;
+volatile uint8_t bit_count=0;
+volatile uint8_t recv_byte=0;
+volatile uint8_t recv_bufferA[8];
+volatile uint8_t recv_bufferB[8];
+volatile uint8_t *buffer_ptr=0;
+
+void Init_INT1(void);
+void Init_Timer(void);
+void Init_Gpio(void);
+void State_Process(void);
 /***********************************/
-ISR(INT0_vect)
+ISR(INT1_vect)
 {	
-	cli();
-	PIN_TOGGLE(LED_RED_PORT,LED_RED_PIN);
+	cli();	
+	bit_timer=0;
+	bit_count++;
+	recv_byte<<=1;
+	if(SDA_READ)
+	{
+		recv_byte|=1;
+	}
+	if(bit_count == 47)
+	{
+		if(recv_byte==0xB8)
+		{			
+			buffer_ptr=recv_bufferA;
+		}
+		else if(recv_byte==0xC8)
+		{
+			buffer_ptr=recv_bufferB; 
+		}
+		else
+		{
+			buffer_ptr = 0;
+		}						
+	}
+	else if(buffer_ptr != 0)
+	{
+		switch(bit_count)
+		{
+			case 56:			
+			case 65:
+			case 74:
+			case 83:
+			case 92:
+			case 101:
+			case 110:
+			case 119:
+			*buffer_ptr++=recv_byte;
+			break;
+			case 120:
+				buffer_ptr=0;
+				bit_count=0;
+				PIN_TOGGLE(LED_RED_PORT,LED_RED_PIN);								
+				break;
+			default:			
+			break;
+		}
+	}
 	sei();
 }
 /***********************************/
 ISR(TIMER0_COMPA_vect)
 {
-	Phease++;	
+	Phease++;		
+	
+	if(	bit_timer++ > BIT_TIMER_TICK )
+	{
+		recv_byte=0;
+		bit_count=0;
+		buffer_ptr = 0;		
+	}
 }
 /***********************************/
-void init_INT0()
+void Init_INT1(void)
 {
-	EICRA |= ((1 << ISC01) | (1 << ISC00));    // set INT0 to rising edge
-	EIMSK |= (1 << INT0);     // Turns on INT0
+	EICRA |= ((1 << ISC11) | (1 << ISC10));    // set INT1 to rising edge
+	EIMSK |= (1 << INT1);     // Turns on INT0
 }
 /***********************************/
-void init_timer()
+void Init_Timer(void)
 {
 	TCCR0A |= (1 << WGM01);	
 //	OCR0A = 0xFF; //Period 16.4mSn
@@ -48,12 +112,13 @@ void init_timer()
 	TCCR0B |= (1 << CS02)|(1 << CS00);
 }
 /***********************************/
-void init_gpio()
+void Init_Gpio(void)
 {
+	//1 = output, 0 = input
 	DDRB = 0b00100000;  // PB5 as Output
 	DDRD = 0b00000011;  // PD0-PD1 as Output
 	DDRC = 0b00111111;  // PC0-PC1-PC2-PC3-PC4-PC5 as Output    
-    PORTD = 0b00000100; // Enabling Internal Pull-Up at PD2
+    PORTD = 0b00001100; // Enabling Internal Pull-Up at PD2
 	
 	PIN_HIGH(LED_1A_PORT,LED_1A_PIN);
 	PIN_HIGH(LED_2A_PORT,LED_2A_PIN);
@@ -61,54 +126,160 @@ void init_gpio()
 	PIN_HIGH(LED_4A_PORT,LED_4A_PIN);
 }
 /***********************************/
+void State_Process(void)
+{
+	uint16_t temp;
+	uint8_t *duty;
+	uint8_t i;
+	
+	if(recv_bufferA[0]!=0 || recv_bufferA[4]!=0 || recv_bufferB[0]!=0 || recv_bufferB[4]!=0)// If any display segment is open, the device is on!
+	{
+		Power_On=true;	
+		for(i=0;i<4;i++)
+		{				
+			switch(i)
+			{
+				case 0:
+					temp=recv_bufferA[1];
+					temp<<=8;
+					temp|=recv_bufferA[2];				
+					duty=&Led1_Duty;
+				break;
+				case 1:
+					temp=recv_bufferA[5];
+					temp<<=8;
+					temp|=recv_bufferA[6];				
+					duty=&Led2_Duty;
+				break;
+				case 2:
+					temp=recv_bufferB[1];
+					temp<<=8;
+					temp|=recv_bufferB[2];				
+					duty=&Led3_Duty;
+				break;
+				default:	
+					temp=recv_bufferB[5];
+					temp<<=8;
+					temp|=recv_bufferB[6];							
+					duty=&Led4_Duty;
+				 break;
+			}
+			switch(temp)
+			{
+				case 0x0400: // set level 1
+				*duty=10;
+				break;
+				case 0x0200: // set level 2
+				*duty=150;
+				break;			
+				case 0x0100: // set level 3
+				*duty=255;
+				break;			
+				case 0x0000: // level 0 
+				*duty=0;
+				break;			
+				case 0x8000: // level 1 
+				*duty=25;
+				break;
+				case 0xC000: // level 2 
+				*duty=50;
+				break;
+				case 0xE000: // level 3
+				*duty=75;
+				break;
+				case 0xF000: // level 4 
+				*duty=100;
+				break;
+				case 0xF800: // level 5
+				*duty=125;
+				break;
+				case 0xF801: // level 6 
+				*duty=150;
+				break;
+				case 0xF803: // level 7
+				*duty=175;
+				break;																					
+				case 0xF807: // level 8 				 	
+				*duty=200;
+				break;
+				case 0xF887: // level 9
+				*duty=255;
+				break; 
+				default:
+				*duty=0;
+				break;
+			}
+		}
+	}
+	else
+	{
+		Power_On=false;
+	}
+}
+/***********************************/
 int main (void)
 {
 	wdt_enable(WDTO_15MS);
-	init_gpio();
-	init_timer();
-	init_INT0();	
+	Init_Gpio();
+	Init_Timer();
+	Init_INT1();	
 	sei();	
-	
+
 	while(1){
 		wdt_reset();
-		if(Led1_Duty>0 && Phease>Led1_Duty)
+		State_Process();
+		if(Power_On==true)
+		{
+			if(Led1_Duty > Phease)
+			{
+				PIN_HIGH(LED_1A_PORT,LED_1A_PIN);
+				PIN_LOW(LED_1B_PORT,LED_1B_PIN);
+			}
+			else
+			{
+				PIN_LOW(LED_1A_PORT,LED_1A_PIN);
+				PIN_HIGH(LED_1B_PORT,LED_1B_PIN);
+			}
+			if(Led2_Duty > Phease)
+			{
+				PIN_HIGH(LED_2A_PORT,LED_2A_PIN);
+				PIN_LOW(LED_2B_PORT,LED_2B_PIN);
+			}
+			else
+			{
+				PIN_LOW(LED_2A_PORT,LED_2A_PIN);
+				PIN_HIGH(LED_2B_PORT,LED_2B_PIN);
+			}
+			if(Led3_Duty > Phease)
+			{
+				PIN_HIGH(LED_3A_PORT,LED_3A_PIN);
+				PIN_LOW(LED_3B_PORT,LED_3B_PIN);
+			}
+			else
+			{
+				PIN_LOW(LED_3A_PORT,LED_3A_PIN);
+				PIN_HIGH(LED_3B_PORT,LED_3B_PIN);
+			}
+			if(Led4_Duty > Phease)
+			{
+				PIN_HIGH(LED_4A_PORT,LED_4A_PIN);
+				PIN_LOW(LED_4B_PORT,LED_4B_PIN);
+			}
+			else
+			{
+				PIN_LOW(LED_4A_PORT,LED_4A_PIN);
+				PIN_HIGH(LED_4B_PORT,LED_4B_PIN);
+			}
+		}
+		else
 		{
 			PIN_LOW(LED_1A_PORT,LED_1A_PIN);
-			PIN_HIGH(LED_1B_PORT,LED_1B_PIN);
-		}
-		else
-		{
-			PIN_HIGH(LED_1A_PORT,LED_1A_PIN);
 			PIN_LOW(LED_1B_PORT,LED_1B_PIN);
-		}
-		if(Led2_Duty>0 && Phease>Led2_Duty)
-		{
 			PIN_LOW(LED_2A_PORT,LED_2A_PIN);
-			PIN_HIGH(LED_2B_PORT,LED_2B_PIN);
-		}
-		else
-		{
-			PIN_HIGH(LED_2A_PORT,LED_2A_PIN);
 			PIN_LOW(LED_2B_PORT,LED_2B_PIN);
-		}
-		if(Led3_Duty>0 && Phease>Led3_Duty)
-		{
 			PIN_LOW(LED_3A_PORT,LED_3A_PIN);
-			PIN_HIGH(LED_3B_PORT,LED_3B_PIN);
-		}
-		else
-		{
-			PIN_HIGH(LED_3A_PORT,LED_3A_PIN);
 			PIN_LOW(LED_3B_PORT,LED_3B_PIN);
-		}
-		if(Led4_Duty>0 && Phease>Led4_Duty)
-		{
 			PIN_LOW(LED_4A_PORT,LED_4A_PIN);
-			PIN_HIGH(LED_4B_PORT,LED_4B_PIN);
-		}
-		else
-		{
-			PIN_HIGH(LED_4A_PORT,LED_4A_PIN);
 			PIN_LOW(LED_4B_PORT,LED_4B_PIN);
 		}
 	}	

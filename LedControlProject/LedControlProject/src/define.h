@@ -1,5 +1,5 @@
 
-#define F_CPU 16000000UL // Defining the CPU Frequency for Delay Calculation in delay.h 
+#define F_CPU 8000000UL // Defining the CPU Frequency for Delay Calculation in delay.h 
 #define BIT_TIMER_TICK 10
 
 #define PIN_HIGH(port,pin)		port |= (1<<pin)

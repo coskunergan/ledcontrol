@@ -6,10 +6,11 @@
  */
 
 #include "define.h"
-#include <util/delay.h>
 #include <avr/io.h>
-#include <interrupt.h>
+#include <util/delay.h>
 #include <avr/wdt.h>
+#include <avr/interrupt.h>
+#include <stdbool.h>
 
 uint8_t Led1_Duty=0;
 uint8_t Led2_Duty=0;
@@ -34,7 +35,7 @@ void State_Process(void);
 /***********************************/
 ISR(INT1_vect)
 {	
-	cli();	
+	cli();		
 	bit_timer=0;
 	bit_count++;
 	recv_byte<<=1;
@@ -45,7 +46,7 @@ ISR(INT1_vect)
 	if(bit_count == 47)
 	{
 		if(recv_byte==0xB8)
-		{			
+		{						
 			buffer_ptr=recv_bufferA;
 		}
 		else if(recv_byte==0xC8)
@@ -73,8 +74,8 @@ ISR(INT1_vect)
 			break;
 			case 120:
 				buffer_ptr=0;
-				bit_count=0;
-				PIN_TOGGLE(LED_RED_PORT,LED_RED_PIN);								
+				bit_count=0;	
+				PIN_TOGGLE(LED_RED_PORT,LED_RED_PIN);			
 				break;
 			default:			
 			break;
@@ -83,10 +84,11 @@ ISR(INT1_vect)
 	sei();
 }
 /***********************************/
-ISR(TIMER0_COMPA_vect)
+ISR(TIMER0_OVF_vect)
 {
+	//TCNT0=160; // set ~100uSn period for 8MHz INT RC
+	TCNT0=180;   // set ~80uSn period for 8MHz INT RC		
 	Phease++;		
-	
 	if(	bit_timer++ > BIT_TIMER_TICK )
 	{
 		recv_byte=0;
@@ -97,19 +99,14 @@ ISR(TIMER0_COMPA_vect)
 /***********************************/
 void Init_INT1(void)
 {
-	EICRA |= ((1 << ISC11) | (1 << ISC10));    // set INT1 to rising edge
-	EIMSK |= (1 << INT1);     // Turns on INT0
+	MCUCR |= ((1 << ISC11) | (1 << ISC10));    // set INT1 to rising edge
+	GIMSK |= (1 << INT1);     // Turns on INT0
 }
 /***********************************/
 void Init_Timer(void)
 {
-	TCCR0A |= (1 << WGM01);	
-//	OCR0A = 0xFF; //Period 16.4mSn
-//	OCR0A = 0x9C; //Period 10mSn	
-//	OCR0A = 0x0E; //Period 960uSn
-	OCR0A = 0x00; //Period 64uSn
-	TIMSK0 |= (1 << OCIE0A);
-	TCCR0B |= (1 << CS02)|(1 << CS00);
+	TIMSK |=(1 << TOIE0);
+	TCCR0 |= (1 << CS01); 
 }
 /***********************************/
 void Init_Gpio(void)

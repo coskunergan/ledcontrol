@@ -75,7 +75,7 @@ ISR(INT1_vect)
 			case 120:
 				buffer_ptr=0;
 				bit_count=0;	
-				PIN_TOGGLE(LED_RED_PORT,LED_RED_PIN);			
+				PIN_TOGGLE(LED_RED_PORT,LED_RED_PIN);
 				break;
 			default:			
 			break;
@@ -87,8 +87,8 @@ ISR(INT1_vect)
 ISR(TIMER0_OVF_vect)
 {
 	//TCNT0=160; // set ~100uSn period for 8MHz INT RC
-	TCNT0=180;   // set ~80uSn period for 8MHz INT RC		
-	Phease++;		
+	TCNT0=180;   // set ~80uSn period for 8MHz INT RC				
+	Phease++;			
 	if(	bit_timer++ > BIT_TIMER_TICK )
 	{
 		recv_byte=0;
@@ -99,22 +99,38 @@ ISR(TIMER0_OVF_vect)
 /***********************************/
 void Init_INT1(void)
 {
+#ifdef MCU_ATMEGA8
+	//below for atmega8 
 	MCUCR |= ((1 << ISC11) | (1 << ISC10));    // set INT1 to rising edge
-	GIMSK |= (1 << INT1);     // Turns on INT0
+	GIMSK |= (1 << INT1);     // Turns on INT1
+#endif	
+#ifdef MCU_ATMEGA328P
+	//below for atmega328 
+	EICRA |= ((1 << ISC11) | (1 << ISC10));    // set INT0 to rising edge
+	EIMSK |= (1 << INT1);     // Turns on INT1 	
+#endif	
 }
 /***********************************/
 void Init_Timer(void)
 {
+#ifdef MCU_ATMEGA8	
+	//below for atmega8
 	TIMSK |=(1 << TOIE0);
 	TCCR0 |= (1 << CS01); 
+#endif
+#ifdef MCU_ATMEGA328P
+	//below for atmega328 
+	TIMSK0 |=(1 << TOIE0);
+	TCCR0B |= (1 << CS00); 
+#endif	
 }
 /***********************************/
 void Init_Gpio(void)
 {
-	//1 = output, 0 = input
+	//1 = output, 0 = input	
 	DDRB = 0b00100000;  // PB5 as Output
-	DDRD = 0b00000011;  // PD0-PD1 as Output
-	DDRC = 0b00111111;  // PC0-PC1-PC2-PC3-PC4-PC5 as Output    
+	DDRD = 0b11110011;  // PD0-PD1 as Output
+	DDRC = 0b00001111;  // PC0-PC1-PC2-PC3-PC4-PC5 as Output    
     PORTD = 0b00001100; // Enabling Internal Pull-Up at PD2
 	
 	PIN_HIGH(LED_1A_PORT,LED_1A_PIN);

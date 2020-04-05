@@ -12,10 +12,10 @@
 #include <avr/interrupt.h>
 #include <stdbool.h>
 
-uint8_t Led1_Duty=0;
-uint8_t Led2_Duty=0;
-uint8_t Led3_Duty=0;
-uint8_t Led4_Duty=0;
+uint8_t Led1_Duty=255;
+uint8_t Led2_Duty=255;
+uint8_t Led3_Duty=255;
+uint8_t Led4_Duty=255;
 
 volatile uint8_t Phease=0;
 
@@ -27,6 +27,10 @@ volatile uint8_t recv_byte=0;
 volatile uint8_t recv_bufferA[8];
 volatile uint8_t recv_bufferB[8];
 volatile uint8_t *buffer_ptr=0;
+
+volatile uint8_t uart_header=0;
+volatile uint8_t uart_data=0;
+volatile uint8_t uart_timeout=0; 
 
 void Init_INT1(void);
 void Init_Timer(void);
@@ -95,6 +99,42 @@ ISR(TIMER0_OVF_vect)
 		bit_count=0;
 		buffer_ptr = 0;		
 	}
+	
+	if(uart_timeout++ > UART_TIMEOUT_VALUE)
+	{		
+		uart_timeout=0;		
+		uart_header=0;
+	}
+}
+/***********************************/
+ISR(USART_RXC_vect)
+{
+	uint8_t dummy=0;	
+	if(UCSRA & (1 << RXC))
+	{
+		if(!(UCSRA & (1 << PE)))// parity check
+		{			
+			if(uart_header == 0x08)
+			{
+				PIN_TOGGLE(LED_RED_PORT,LED_RED_PIN);
+				uart_data = UDR;
+				if(uart_data != 0x0)
+				{
+					Power_On=true;
+				}
+				else
+				{
+					Power_On=false;				    
+				}			
+				uart_header=0;
+			}
+			else
+			{			
+				uart_header=UDR;
+			}
+		}
+	}
+	uart_timeout=0;
 }
 /***********************************/
 void Init_INT1(void)
@@ -125,13 +165,31 @@ void Init_Timer(void)
 #endif	
 }
 /***********************************/
+void Init_Uart()
+{	
+	#ifdef MCU_ATMEGA8
+	//below for atmega8
+	/* Set Baudrate  */
+	UBRRH = (UBRR_VAL>>8);
+	UBRRL = (UBRR_VAL);
+	/* Enable  Receiver */
+	UCSRB = (1<<RXCIE)|(1<<RXEN); 		
+	/* Set frame format: 8bit, 1stop, ODD parity  */
+	UCSRC = (1<<URSEL)|(1<<UPM1)|(1<<UPM0)|(1<<UCSZ1)|(1<<UCSZ0);       
+	#endif
+	#ifdef MCU_ATMEGA328P
+	//below for atmega328 	
+ 
+	#endif
+}
+/***********************************/
 void Init_Gpio(void)
 {
 	//1 = output, 0 = input	
 	DDRB = 0b00100000;  // PB5 as Output
-	DDRD = 0b11110011;  // PD0-PD1 as Output
+	DDRD = 0b11110000;  // PD0-PD1 as Output
 	DDRC = 0b00001111;  // PC0-PC1-PC2-PC3-PC4-PC5 as Output    
-    PORTD = 0b00001100; // Enabling Internal Pull-Up at PD2
+    PORTD = 0b00000000; // Enabling Internal Pull-Up at PD2
 	
 	PIN_HIGH(LED_1A_PORT,LED_1A_PIN);
 	PIN_HIGH(LED_2A_PORT,LED_2A_PIN);
@@ -235,12 +293,13 @@ int main (void)
 	wdt_enable(WDTO_15MS);
 	Init_Gpio();
 	Init_Timer();
-	Init_INT1();	
+	//Init_INT1();	
+	Init_Uart();
 	sei();	
 
 	while(1){
 		wdt_reset();
-		State_Process();
+		//State_Process();
 		if(Power_On==true)
 		{
 			if(Led1_Duty > Phease)
